@@ -1,106 +1,34 @@
-# Circuit-SAT Solution-Space Geometry
+# Spare gates and the reconfiguration of parity circuits
 
-Code and data for: **"The Geometry of Circuit-SAT Solution Spaces: Rigidity, Connectivity Thresholds, and Topological Structure"**
+How much extra space does it take to turn `a XOR (b XOR c)` into `(a XOR b) XOR c` if the circuit must be correct after every change? The allowed edits change one input pin or one bit of a two-input gate's truth table. All 16 binary tables are available during a transformation.
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19132018.svg)](https://doi.org/10.5281/zenodo.19132018)
+**Scope of the revision, 26 December 2026.** The [earlier working paper](https://doi.org/10.5281/zenodo.19144487) used a three-phase account of connectivity. The one-gate connectedness claim and the 220-of-222 exhaustive interpretation do not hold for the full ordered graph. The historical pipeline is [preserved here](https://github.com/crabsatellite/circuit-sat-geometry/tree/64cf459dd7f5e5f27f5f8531d804a3035d98168d). Use the checks below for the revised study.
 
-## Overview
+## What is counted?
 
-This repository contains the complete computational pipeline for surveying the solution-space geometry of circuit-SAT instances across all 222 NPN-equivalence classes of 4-input Boolean functions over basis B₂. The pipeline enumerates structurally distinct circuits, computes persistent homology on Hamming-distance point clouds, and explores reconfiguration graphs via BFS.
+Start with a minimum circuit and insert unused gates before its final gate. A path between two such endpoints is free to use the entire budget. Some components of the full graph contain no padded minimum endpoint. The classification concerns only components that do contain one.
 
-## Repository Structure
+For four input bits the numbers of endpoint classes are 576, 120, 40 and 1 at zero, one, two and three spare gates respectively. At two spares the two ordered functions entering the last gate identify the class. Three spares suffice for all padded minimum parity trees, whereas one suffices for ordinary AND trees.
 
-```
-├── README.md
-├── LICENSE
-├── requirements.txt
-├── .gitignore
-├── configs/                # Pipeline configuration
-├── src/                    # Computational pipeline (Phases 1-10) + figure generation
-├── data/                   # Pre-computed results (JSON)
-└── figures/                # Publication figures (PDF)
-```
+- [Full graph census](src/census.cpp) and [counts](data/census.csv). Exact for the rows listed. It enumerates prefixes and completes all compatible final tables by their four input fibers. The four-input enumeration stops at one spare.
+- [Constructive paths](src/paths.py) and [per-edit check results](data/paths.json). This code starts from every ordered minimum tree through four inputs with one standard padding. It checks the gate order and every assignment after each edit. It is not a full census for the larger budgets.
+- [Boolean identities, cut argument and auxiliary lemmas](src/ParityChecks.lean).
 
-## Quick Start
+## Reproduction
 
-```bash
-pip install -r requirements.txt
+On a 64-bit Linux system with Python 3.11 or newer and a C++17 compiler named `g++`, run from the repository root with assertions enabled.
+
+```sh
+python3 -B src/verify_revision.py
+python3 -B src/verify_revision.py --rebuild
 ```
 
-### Generate figures from pre-computed data
+The first command checks the reports including an independent formula for padding. The second builds and runs the two programs in temporary storage and compares both complete output files. The largest census row stores millions of correct circuits in memory. No solver, GPU or data download is required.
 
-```bash
-python src/generate_fig_scatter.py        # H0 max-persistence vs C(f)
-python src/generate_fig_connectivity.py   # Connectivity transition + confound analysis
-```
+## Local proof checks
 
-### Run the full pipeline from scratch
-
-The pipeline consists of 10 phases, each reading the output of previous phases:
-
-```bash
-python src/phase1_circuit_sizes.py      # Determine C(f) for all 222 NPN4 classes
-python src/phase2_sample_solutions.py   # Enumerate circuits via blocking clauses
-python src/phase3_persistent_homology.py # Compute H0/H1/H2 persistence
-python src/phase4_analysis.py           # Correlations and predictive modeling
-python src/phase5_figures.py            # Publication figures
-python src/phase6_robustness.py         # 7 encoding variants + 2 null models
-python src/phase7_reachability.py       # BFS on reconfiguration graph (25 functions)
-python src/phase7b_complete_bfs.py      # BFS for all 222 classes
-python src/phase8_formal_metrics.py     # Formal metric definitions (F, H, kappa)
-python src/phase9_scaling_laws.py       # Scaling law fits
-```
-
-Phase 10 (`phase10_n5_verify.py`) requires external NPN5 classification data; see comments in the script.
-
-Total computation time: ~3.3 hours on a single Intel i7-12700K.
-
-## Pre-computed Data
-
-All JSON files in `data/` are the actual outputs used in the paper. Key files:
-
-| File | Description |
-|------|-------------|
-| `npn4_circuit_sizes.json` | Minimum circuit sizes for all 222 NPN4 classes |
-| `tda_features.json` | TDA features for 657 instances with ≥3 solutions |
-| `solutions_meta.json` | Metadata for all 665 instance-size pairs |
-| `reachability/summary.json` | BFS results for 25 functions at C ∈ {2, 5, 7} |
-| `reachability/summary_complete.json` | BFS results for all 222 classes |
-| `robustness/summary.json` | Robustness analysis across encoding variants |
-
-Solution matrices (`.npy`) and persistence diagrams are not included due to size but are regenerated by Phases 2-3.
-
-## Dependencies
-
-- **SAT solving**: [PySAT](https://pysathq.github.io/) (Glucose 4)
-- **Persistent homology**: [Ripser](https://ripser.scikit-tda.org/)
-- **Numerical**: NumPy, SciPy, scikit-learn, Matplotlib
-
-## Configuration
-
-`configs/default.json` contains pipeline parameters:
-
-- `n`: Number of input variables (4)
-- `max_circuit_size`: Maximum gates to search (12)
-- `max_solutions_per_instance`: Solution enumeration cap (1000)
-- `tda_subsample`: Max solutions for TDA computation (300)
-- `max_homology_dim`: Maximum homology dimension (2)
-- `circuit_size_range_above_min`: Slack levels tested (2, i.e., δ ∈ {0, 1, 2})
-- `random_seed`: Reproducibility seed (42)
-
-## Citation
-
-```bibtex
-@misc{li2026circuitsat,
-  author       = {Li, Alex Chengyu},
-  title        = {The Geometry of Circuit-SAT Solution Spaces:
-                  Rigidity, Connectivity Thresholds, and Topological Structure},
-  year         = {2026},
-  doi          = {10.5281/zenodo.19132018},
-  publisher    = {Zenodo},
-}
-```
+Use Lean 4.30.0-rc2 with [Mathlib at defda893](https://github.com/leanprover-community/mathlib4/tree/defda893c008015592dbbf4e7d7c00a58aa62745). Inside a Lake environment providing that revision, run `lake env lean --trust=0 /absolute/path/to/src/ParityChecks.lean`. The final queries print the axiom dependencies of the named lemmas. These checks cover specific mathematical steps. They do not formalize the whole paper or certify the experimental programs.
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+The code is available under the [MIT license](LICENSE).
